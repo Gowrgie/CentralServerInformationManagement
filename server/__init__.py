@@ -1,3 +1,3 @@
-"""Central server for laboratory access management."""
+"""MySQL data access for the laboratory access system."""
 
 DOOR_CODES = ("EXTERIOR", "INTERIOR")
