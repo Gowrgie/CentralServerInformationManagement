@@ -19,6 +19,7 @@ From the MySQL prompt, apply the migrations in order.
 ```sql
 SOURCE database/migrations/001-schema.sql
 SOURCE database/migrations/002-runtime-account.sql
+SOURCE database/migrations/003-user-management-grants.sql
 SHOW GRANTS FOR 'central_server_app'@'localhost';
 SELECT @@datadir, @@ssl_ca;
 EXIT
@@ -46,5 +47,23 @@ $env:DB_PASSWORD = [pscredential]::new('central_server_app', $dbSecret).GetNetwo
 ```
 
 The check should report `central_server_app@localhost` and both door codes.
-The application account starts with read access to `doors`. Setup and schema
-changes use the administrator account.
+The application account can read doors and roles, create and deactivate users,
+and read and assign door permissions. Setup and schema changes use the
+administrator account.
+
+## User management
+
+`server/users.py` provides `create_user(database, identifier, *, role, permissions)`,
+`find_user_by_identifier(database, identifier)`, and
+`deactivate_user(database, identifier)`. The default role is `USER`. Pass door
+codes to grant access to one or both doors. An omitted or empty list grants
+neither permission. Deactivation preserves stored permissions and reports
+whether an active user changed status. Authorization should use both
+`is_active` and the requested door's permission.
+
+Run the integration tests with the connection variables set and an isolated
+MySQL database. The tests create sample users.
+
+```powershell
+& $python -m unittest discover -s tests -v
+```
