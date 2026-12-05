@@ -23,3 +23,8 @@ SYNCED_RESULTS = LIVE_RESULTS + (
 # accessMethod válido tanto en una solicitud en vivo como en un evento
 # sincronizado (acuerdo #3).
 ACCESS_METHODS = ("buttons", "GUI", "facial", "mobile")
+
+# Los cuatro resultados FÍSICOS que únicamente un nodo puede reportar (nunca
+# el servidor) -- lo que un POST .../commands/{commandId}/ack debe traer en
+# "outcome" (propuesta de Equipo 4, sección 4 del contrato de Equipo 2).
+PHYSICAL_RESULTS = tuple(result for result in SYNCED_RESULTS if result not in LIVE_RESULTS)
