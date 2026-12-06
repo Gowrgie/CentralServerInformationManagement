@@ -5,7 +5,7 @@
 
 CREATE TABLE nodes (
     node_id     VARCHAR(64) PRIMARY KEY,
-    door_id     INT NOT NULL,
+    door_id     INT UNSIGNED NOT NULL,
     token_hash  CHAR(64) NOT NULL,
     is_active   BOOLEAN NOT NULL DEFAULT TRUE,
     created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
