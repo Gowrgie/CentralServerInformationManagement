@@ -5,19 +5,23 @@ exactamente lo mismo y no se desincronicen si el contrato cambia otra vez.
 """
 
 # Los cuatro valores que el SERVIDOR puede producir al decidir una solicitud
-# en vivo (CSIM-11). Los otros cuatro ("door opened", "interlock blocked",
-# "opening failed", "no presence") son resultados físicos que el propio nodo
-# reporta después, solo a través de /api/v1/events/sync -- el servidor nunca
-# los genera, porque el servidor no toca la puerta.
+# en vivo (CSIM-11). Los otros cinco ("door opened", "interlock blocked",
+# "opening failed", "no presence", "alarm active") son resultados físicos que
+# el propio nodo reporta después, solo a través de /api/v1/events/sync -- el
+# servidor nunca los genera, porque el servidor no toca la puerta.
 LIVE_RESULTS = ("authorized", "no permission", "not recognized", "system error")
 
 # Lista cerrada completa de "result" aceptada en /api/v1/events/sync (acuerdo
-# #3 del contrato): las cuatro de arriba más los cuatro resultados físicos.
+# #3 del contrato): las cuatro de arriba más los cinco resultados físicos.
+# "alarm active" se agregó a petición de Equipo 2 (EQUIPO3.md, 6 dic): antes
+# su nodo reportaba la alarma del interbloqueo como "interlock blocked" sin
+# distinguirla de un bloqueo normal.
 SYNCED_RESULTS = LIVE_RESULTS + (
     "door opened",
     "interlock blocked",
     "opening failed",
     "no presence",
+    "alarm active",
 )
 
 # accessMethod válido tanto en una solicitud en vivo como en un evento

@@ -10,19 +10,32 @@ alcance del laboratorio.
 Esto es una PROPUESTA de Equipo 3 sobre lo que ya traía el contrato de
 Equipo 2 (sección 4, antes dejada pendiente) -- Equipo 2 todavía tiene que
 implementar el lado del nodo que llama a estas dos rutas.
+
+Expiración de órdenes sin ack (pedido por Equipo 2, EQUIPO3.md 6 dic): si el
+nodo recibe una orden y se reinicia (o se cae) antes de confirmarla, antes se
+quedaba en _awaiting_ack para siempre y la app veía "authorized" sin fin. Un
+hilo en segundo plano (_sweep_forever) revisa cada _SWEEP_INTERVAL_SECONDS y
+descarta las que llevan más de COMMAND_ACK_TIMEOUT_SECONDS sin ack,
+registrando "opening failed" como si el nodo hubiera fallado al abrir.
 """
+import logging
 import threading
 import time
 import uuid
 
 from .database import open_database
 
+logger = logging.getLogger(__name__)
+
+COMMAND_ACK_TIMEOUT_SECONDS = 30
+_SWEEP_INTERVAL_SECONDS = 5
+
 
 class CommandQueue:
     def __init__(self):
         self._condition = threading.Condition()
         self._pending = {}       # node_id -> [command, ...] aún no entregadas
-        self._awaiting_ack = {}  # commandId -> (node_id, command) entregada, esperando ack
+        self._awaiting_ack = {}  # commandId -> (node_id, command, delivered_at) entregada, esperando ack
 
     def enqueue(self, node_id, *, door, request_id, identifier, user_id):
         command = {
@@ -46,7 +59,7 @@ class CommandQueue:
                 queue = self._pending.get(node_id)
                 if queue:
                     command = queue.pop(0)
-                    self._awaiting_ack[command["commandId"]] = (node_id, command)
+                    self._awaiting_ack[command["commandId"]] = (node_id, command, time.monotonic())
                     return command
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
@@ -54,12 +67,26 @@ class CommandQueue:
                 self._condition.wait(timeout=remaining)
 
     def ack(self, node_id, command_id):
-        """Quita la orden de 'esperando ack' y la regresa, o None si no existe o no es de ese nodo."""
+        """Quita la orden de 'esperando ack' y la regresa, o None si no existe, no es de ese
+        nodo, o ya expiró (más de COMMAND_ACK_TIMEOUT_SECONDS: ver expire_stale)."""
         with self._condition:
             entry = self._awaiting_ack.pop(command_id, None)
         if entry is None or entry[0] != node_id:
             return None
         return entry[1]
+
+    def expire_stale(self):
+        """Quita y regresa (node_id, command) de las órdenes entregadas hace más de
+        COMMAND_ACK_TIMEOUT_SECONDS sin ack. Llamado por el hilo en segundo plano."""
+        cutoff = time.monotonic() - COMMAND_ACK_TIMEOUT_SECONDS
+        expired = []
+        with self._condition:
+            stale_ids = [command_id for command_id, (_, _, delivered_at) in self._awaiting_ack.items()
+                         if delivered_at < cutoff]
+            for command_id in stale_ids:
+                node_id, command, _ = self._awaiting_ack.pop(command_id)
+                expired.append((node_id, command))
+        return expired
 
 
 COMMANDS = CommandQueue()
@@ -93,3 +120,24 @@ def update_attempt_result(request_id, result):
             (result, request_id),
         )
         return cursor.rowcount == 1
+
+
+def _sweep_forever():
+    """Corre en un hilo daemon: cada _SWEEP_INTERVAL_SECONDS descarta órdenes
+    entregadas y nunca confirmadas, y marca "opening failed" el intento que
+    quedó pendiente (si el servidor se detiene, esto simplemente deja de
+    correr -- no hay nada que recuperar al reiniciar, igual que _pending)."""
+    while True:
+        time.sleep(_SWEEP_INTERVAL_SECONDS)
+        try:
+            for _node_id, command in COMMANDS.expire_stale():
+                logger.warning(
+                    "Orden %s para nodo %s expiró sin ack (requestId=%s); marcando 'opening failed'",
+                    command["commandId"], _node_id, command["requestId"],
+                )
+                update_attempt_result(command["requestId"], "opening failed")
+        except Exception:
+            logger.exception("Error expirando órdenes sin ack")
+
+
+threading.Thread(target=_sweep_forever, daemon=True, name="command-ack-sweeper").start()
