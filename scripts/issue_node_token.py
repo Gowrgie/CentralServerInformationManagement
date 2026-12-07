@@ -11,6 +11,10 @@ Solo se guarda en MySQL el hash SHA-256 del token; el token en texto plano se
 imprime UNA sola vez y hay que dárselo al equipo del nodo por fuera del
 chat/correo (ej. en persona o por un gestor de contraseñas).
 
+Si el node_id ya existía (por ejemplo, porque se perdió el token de una
+corrida anterior), volver a correr este comando lo reactiva y le genera un
+token nuevo -- no hay que borrar nada a mano primero.
+
 Uso:
     python -m scripts.issue_node_token nodo-exterior-1 EXTERIOR
     python -m scripts.issue_node_token nodo-interior-1 INTERIOR --admin-user root
@@ -55,21 +59,29 @@ def main():
 
     try:
         with connection.cursor() as cursor:
-            cursor.execute(
-                """
-                INSERT INTO nodes (node_id, door_id, token_hash)
-                SELECT %s, door_id, %s FROM doors WHERE code = %s
-                """,
-                (args.node_id, token_hash, args.door),
-            )
-            if cursor.rowcount != 1:
+            cursor.execute("SELECT door_id FROM doors WHERE code = %s", (args.door,))
+            row = cursor.fetchone()
+            if row is None:
                 connection.rollback()
                 sys.exit(f"No existe la puerta {args.door} (¿aplicaste la migración 001?).")
+            (door_id,) = row
+
+            cursor.execute(
+                """
+                INSERT INTO nodes (node_id, door_id, token_hash, is_active)
+                VALUES (%s, %s, %s, TRUE)
+                ON DUPLICATE KEY UPDATE
+                    door_id = VALUES(door_id),
+                    token_hash = VALUES(token_hash),
+                    is_active = TRUE
+                """,
+                (args.node_id, door_id, token_hash),
+            )
         connection.commit()
     finally:
         connection.close()
 
-    print(f"Nodo {args.node_id} ({args.door}) dado de alta.")
+    print(f"Nodo {args.node_id} ({args.door}) dado de alta (o re-emitido, si ya existía).")
     print(f"Token (dárselo al equipo del nodo una sola vez, no guardarlo en chat/correo):\n{token}")
 
 
