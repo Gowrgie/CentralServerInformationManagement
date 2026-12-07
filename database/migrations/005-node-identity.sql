@@ -3,6 +3,8 @@
 -- que lo generó (útil para auditoría y, más adelante, para enrutar comandos
 -- de apertura de puerta por nodo).
 
+USE central_server;
+
 CREATE TABLE nodes (
     node_id     VARCHAR(64) PRIMARY KEY,
     door_id     INT UNSIGNED NOT NULL,
