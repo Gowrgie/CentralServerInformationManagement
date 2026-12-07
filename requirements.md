@@ -7,7 +7,7 @@
 - **FR-05** — The server shall record each access attempt with its event ID, user when known, timestamp, door, access method, and result.
 - **FR-06** — The server shall create, validate, and close mobile sessions and reject expired sessions.
 - **FR-07** — The server shall allow the mobile app to check presence at a selected door, submit an access request, and retrieve its status.
-- **FR-08** — The server shall send authorized mobile opening commands to the target door node and record the physical outcome reported by that node.
+- **FR-08** — The server shall send authorized mobile opening commands to the target door node and record the physical outcome reported by that node, including `alarm active`. If a delivered command remains unacknowledged for more than 30 seconds, the server shall expire it at the next periodic check and record `opening failed` against its request ID.
 - **FR-09** — The server shall receive events buffered during a network interruption and return the IDs of confirmed events and any individual failures.
 
 ## Non-Functional Requirements
