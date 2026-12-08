@@ -28,16 +28,14 @@ flowchart TD
     end
 
     subgraph server["Central server"]
-        store["Attempt an atomic insert for each event using its unique ID"]
-        result{"Storage result?"}
-        acknowledge["Return confirmed IDs and any event-level errors"]
-        error["Return a retryable error"]
+        store["Process the batch using each event's original ID"]
+        result{"Could the server process the batch?"}
+        acknowledge["Return confirmed IDs and per-event errors"]
+        error["Return a batch error"]
 
         store --> result
-        result -->|Inserted| acknowledge
-        result -->|Same event already stored| acknowledge
-        result -->|Event-level error| acknowledge
-        result -->|Temporary failure| error
+        result -->|Yes| acknowledge
+        result -->|No| error
     end
 
     send -->|Batch delivered| store
@@ -45,6 +43,8 @@ flowchart TD
     acknowledge -->|Receipt delivered| confirmed
     error --> retry
 ```
+
+A processed batch can have zero confirmed events. For example, if every event reuses an existing ID with different data, the server returns a conflict for each event.
 
 If the server stores a batch and its receipt is lost, the node retries with the original event IDs. The server confirms previously stored events with matching payloads. The node keeps any event without a matching confirmation.
 
