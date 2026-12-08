@@ -142,3 +142,8 @@ replaying a batch preserves one row per event.
 ```powershell
 & $python -m unittest discover -s tests -v
 ```
+
+
+## Joint test with Team 2
+
+Run `python -m scripts.create_test_users --demo` against the test database. Identifiers `1111` and `1112` have access to both doors, `1113` has exterior access only, and `1121` has neither permission.
